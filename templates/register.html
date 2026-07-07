@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="register-box">
+    <h2>Register</h2>
+
+    <form action="/register" method="POST" onsubmit="return validateRegister()">
+
+        <input type="text" name="name" id="name" placeholder="Full Name" required>
+
+        <select name="gender" id="gender" required>
+            <option value="">Select Gender</option>
+            <option>Male</option>
+            <option>Female</option>
+            <option>Other</option>
+        </select>
+
+        <input type="number" name="age" id="age" placeholder="Age" required>
+
+        <input type="text" name="phone" id="phone" placeholder="Phone Number" required>
+
+        <input type="email" name="email" id="email" placeholder="Email" required>
+
+        <input type="password" name="password" id="password" placeholder="Password" required>
+
+        <h3>Emergency Contact Details</h3>
+
+        <input type="text" name="emergency_name" id="emergency_name" placeholder="Emergency Person Name" required>
+
+        <input type="text" name="emergency_phone" id="emergency_phone" placeholder="Emergency Phone Number" required>
+
+        <select name="relationship" id="relationship" required>
+            <option value="">Select Relationship</option>
+            <option>Father</option>
+            <option>Mother</option>
+            <option>Brother</option>
+            <option>Sister</option>
+            <option>Friend</option>
+            <option>Relative</option>
+            <option>Other</option>
+        </select>
+
+        <button type="submit">Register</button>
+
+    </form>
+
+    <p>
+        Already have account?
+        <a href="/login">Login</a>
+    </p>
+</div>
+
+<div id="toast"></div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div id="flash-data"
+             data-message="{{ messages[0][1] }}"
+             data-type="{{ messages[0][0] }}">
+        </div>
+    {% endif %}
+{% endwith %}
+
+<script>
+function showToast(message, type) {
+    let toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.className = "toast show " + type;
+
+    setTimeout(function(){
+        toast.className = "toast";
+    }, 3000);
+}
+
+function validateRegister() {
+    let name = document.getElementById("name").value.trim();
+    let gender = document.getElementById("gender").value;
+    let age = document.getElementById("age").value.trim();
+    let phone = document.getElementById("phone").value.trim();
+    let email = document.getElementById("email").value.trim();
+    let password = document.getElementById("password").value.trim();
+    let emergencyName = document.getElementById("emergency_name").value.trim();
+    let emergencyPhone = document.getElementById("emergency_phone").value.trim();
+    let relationship = document.getElementById("relationship").value;
+
+    if (name === "" || gender === "" || age === "" || phone === "" || email === "" || password === "" || emergencyName === "" || emergencyPhone === "" || relationship === "") {
+        showToast("Please fill all required fields.", "warning");
+        return false;
+    }
+
+    if (!email.includes("@")) {
+        showToast("Email ID must contain @ symbol.", "warning");
+        return false;
+    }
+
+    if (phone.length !== 10 || isNaN(phone)) {
+        showToast("Phone number must be 10 digits.", "warning");
+        return false;
+    }
+
+    if (emergencyPhone.length !== 10 || isNaN(emergencyPhone)) {
+        showToast("Emergency phone number must be 10 digits.", "warning");
+        return false;
+    }
+
+    if (password.length < 6) {
+        showToast("Password must be at least 6 characters.", "warning");
+        return false;
+    }
+
+    if (parseInt(age) <= 0) {
+        showToast("Please enter a valid age.", "warning");
+        return false;
+    }
+
+    return true;
+}
+
+window.onload = function() {
+    let flashData = document.getElementById("flash-data");
+
+    if (flashData) {
+        let message = flashData.getAttribute("data-message");
+        let type = flashData.getAttribute("data-type");
+        showToast(message, type);
+    }
+};
+</script>
+
+</body>
+</html>

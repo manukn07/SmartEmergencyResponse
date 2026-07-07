@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Profile</title>
+    <link rel="stylesheet" href="/static/css/profile.css">
+</head>
+<body>
+
+<div class="profile-container">
+
+    <h2>👤 User Profile</h2>
+
+    <form action="/profile" method="POST" onsubmit="return validateProfile()">
+
+        <h3>User Details</h3>
+
+        <label>Full Name</label>
+        <input type="text" name="name" id="name" value="{{ user[1] }}" required>
+
+        <label>Gender</label>
+        <select name="gender" id="gender" required>
+            <option value="{{ user[2] }}">{{ user[2] }}</option>
+            <option>Male</option>
+            <option>Female</option>
+            <option>Other</option>
+        </select>
+
+        <label>Age</label>
+        <input type="number" name="age" id="age" value="{{ user[3] }}" required>
+
+        <label>Phone Number</label>
+        <input type="text" name="phone" id="phone" value="{{ user[4] }}" required>
+
+        <label>Email</label>
+        <input type="email" name="email" id="email" value="{{ user[5] }}" required>
+
+        <h3>Emergency Person Details</h3>
+
+        {% if contacts %}
+            {% for contact in contacts %}
+            <div class="contact-edit-box">
+
+                <h4>Emergency Person {{ loop.index }}</h4>
+
+                <input type="hidden" name="contact_id[]" value="{{ contact[0] }}">
+
+                <label>Emergency Person Name</label>
+                <input type="text" name="contact_name[]" class="contact-name" value="{{ contact[1] }}" required>
+
+                <label>Emergency Contact Number</label>
+                <input type="text" name="contact_phone[]" class="contact-phone" value="{{ contact[2] }}" required>
+
+                <label>Relation</label>
+                <select name="relation[]" class="relation" required>
+                    <option value="{{ contact[3] }}">{{ contact[3] }}</option>
+                    <option>Father</option>
+                    <option>Mother</option>
+                    <option>Brother</option>
+                    <option>Sister</option>
+                    <option>Friend</option>
+                    <option>Relative</option>
+                    <option>Other</option>
+                </select>
+
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="no-contact">No emergency contacts found. Please add contacts from dashboard.</p>
+        {% endif %}
+
+        <button type="submit">Update Profile Details</button>
+
+    </form>
+
+    <button class="back-btn" onclick="goDashboard()">Back to Dashboard</button>
+    <button class="logout-btn" onclick="logoutUser()">Logout</button>
+
+</div>
+
+<div id="toast"></div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div id="flash-data"
+             data-message="{{ messages[0][1] }}"
+             data-type="{{ messages[0][0] }}">
+        </div>
+    {% endif %}
+{% endwith %}
+
+<script>
+function showToast(message, type) {
+    let toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.className = "toast show " + type;
+
+    setTimeout(function(){
+        toast.className = "toast";
+    }, 3000);
+}
+
+function validateProfile() {
+    let name = document.getElementById("name").value.trim();
+    let age = document.getElementById("age").value.trim();
+    let phone = document.getElementById("phone").value.trim();
+    let email = document.getElementById("email").value.trim();
+
+    if (name === "" || age === "" || phone === "" || email === "") {
+        showToast("Please fill all user details.", "warning");
+        return false;
+    }
+
+    if (phone.length !== 10 || isNaN(phone)) {
+        showToast("Phone number must be 10 digits.", "warning");
+        return false;
+    }
+
+    if (parseInt(age) <= 0) {
+        showToast("Please enter a valid age.", "warning");
+        return false;
+    }
+
+    let contactNames = document.querySelectorAll(".contact-name");
+    let contactPhones = document.querySelectorAll(".contact-phone");
+    let relations = document.querySelectorAll(".relation");
+
+    for (let i = 0; i < contactNames.length; i++) {
+        if (contactNames[i].value.trim() === "" || contactPhones[i].value.trim() === "" || relations[i].value === "") {
+            showToast("Please fill all emergency person details.", "warning");
+            return false;
+        }
+
+        if (contactPhones[i].value.trim().length !== 10 || isNaN(contactPhones[i].value.trim())) {
+            showToast("Emergency contact number must be 10 digits.", "warning");
+            return false;
+        }
+    }
+
+    showToast("Updating profile details...", "success");
+    return true;
+}
+
+function goDashboard() {
+    showToast("Opening dashboard.", "success");
+
+    setTimeout(function(){
+        window.location.href = "/dashboard";
+    }, 500);
+}
+
+function logoutUser() {
+    showToast("Logging out...", "warning");
+
+    setTimeout(function(){
+        window.location.href = "/logout";
+    }, 500);
+}
+
+window.onload = function() {
+    let flashData = document.getElementById("flash-data");
+
+    if (flashData) {
+        let message = flashData.getAttribute("data-message");
+        let type = flashData.getAttribute("data-type");
+        showToast(message, type);
+    }
+};
+</script>
+
+</body>
+</html>

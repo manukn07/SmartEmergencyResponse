@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Panel</title>
+    <link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+
+<div class="admin-layout">
+
+    <aside class="sidebar">
+        <h2>Admin</h2>
+
+        <button type="button" onclick="showSection('usersSection')">Users</button>
+        <button type="button" onclick="showSection('allAlertsSection')">Alerts</button>
+
+        <a href="/logout">Logout</a>
+    </aside>
+
+    <main class="main-content">
+
+        <div class="admin-top">
+            <h1>Admin Dashboard</h1>
+            <button type="button" class="refresh-btn" onclick="refreshAdmin()">⟳ Refresh</button>
+        </div>
+
+        <div class="dashboard-cards">
+            <div class="dashboard-card" onclick="showSection('usersSection')">
+                <h3>Total Users</h3>
+                <p>{{ total_users }}</p>
+            </div>
+
+            <div class="dashboard-card active" onclick="showSection('activeAlertsSection')">
+                <h3>Active Alerts</h3>
+                <p>{{ active_alerts }}</p>
+            </div>
+
+            <div class="dashboard-card resolved" onclick="showSection('resolvedAlertsSection')">
+                <h3>Resolved Alerts</h3>
+                <p>{{ resolved_alerts }}</p>
+            </div>
+        </div>
+
+        <section id="usersSection" class="content-section">
+            <h2>Users</h2>
+
+            <div class="table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Gender</th>
+                            <th>Age</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Emergency Details</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for user in users %}
+                        <tr>
+                            <td>{{ user[1] }}</td>
+                            <td>{{ user[2] }}</td>
+                            <td>{{ user[3] }}</td>
+                            <td>{{ user[4] }}</td>
+                            <td>{{ user[5] }}</td>
+                            <td>
+                                <button class="view-btn" id="btn{{ user[0] }}" onclick="toggleContacts('{{ user[0] }}')">
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+
+                        <tr id="contacts{{ user[0] }}" class="contact-row" style="display:none;">
+                            <td colspan="6">
+                                <div class="contact-box">
+                                    <h3>Emergency Contacts</h3>
+
+                                    {% if contacts_by_user.get(user[0]) %}
+                                    <table class="inner-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Name</th>
+                                                <th>Phone</th>
+                                                <th>Relation</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for contact in contacts_by_user.get(user[0]) %}
+                                            <tr>
+                                                <td>{{ contact.name }}</td>
+                                                <td>{{ contact.phone }}</td>
+                                                <td>{{ contact.relation }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                    {% else %}
+                                    <p>No emergency contacts available for this user.</p>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="allAlertsSection" class="content-section" style="display:none;">
+            <h2>All Alerts</h2>
+
+            <div class="table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Phone</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for alert in alerts %}
+                        <tr>
+                            <td>{{ alert[1] }}</td>
+                            <td>{{ alert[2] }}</td>
+                            <td>
+                                {% if alert[3] %}
+                                <a href="{{ alert[3] }}" target="_blank">View</a>
+                                {% else %}
+                                No Location
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if alert[4]|lower|trim == 'active' %}badge-active{% else %}badge-resolved{% endif %}">
+                                    {{ alert[4] }}
+                                </span>
+                            </td>
+                            <td>{{ alert[5] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="activeAlertsSection" class="content-section" style="display:none;">
+            <h2>Active Alerts</h2>
+
+            <div class="table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Phone</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for alert in active_alert_list %}
+                        <tr>
+                            <td>{{ alert[1] }}</td>
+                            <td>{{ alert[2] }}</td>
+                            <td>
+                                {% if alert[3] %}
+                                <a href="{{ alert[3] }}" target="_blank">View</a>
+                                {% else %}
+                                No Location
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-active">{{ alert[4] }}</span></td>
+                            <td>{{ alert[5] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="resolvedAlertsSection" class="content-section" style="display:none;">
+            <h2>Resolved Alerts</h2>
+
+            <div class="table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Phone</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for alert in resolved_alert_list %}
+                        <tr>
+                            <td>{{ alert[1] }}</td>
+                            <td>{{ alert[2] }}</td>
+                            <td>
+                                {% if alert[3] %}
+                                <a href="{{ alert[3] }}" target="_blank">View</a>
+                                {% else %}
+                                No Location
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-resolved">{{ alert[4] }}</span></td>
+                            <td>{{ alert[5] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div id="flash-data"
+             data-message="{{ messages[-1][1] }}"
+             data-type="{{ messages[-1][0] }}">
+        </div>
+    {% endif %}
+{% endwith %}
+window.onload = function() {
+    let flashData = document.getElementById("flash-data");
+
+    if (flashData) {
+        alert(flashData.getAttribute("data-message"));
+    }
+}
+<script>
+function showSection(sectionId) {
+    let sections = document.querySelectorAll(".content-section");
+
+    sections.forEach(function(section) {
+        section.style.display = "none";
+    });
+
+    document.getElementById(sectionId).style.display = "block";
+}
+
+function toggleContacts(userId) {
+    let row = document.getElementById("contacts" + userId);
+    let btn = document.getElementById("btn" + userId);
+
+    if (row.style.display === "none" || row.style.display === "") {
+        row.style.display = "table-row";
+        btn.innerText = "Close";
+    } else {
+        row.style.display = "none";
+        btn.innerText = "View";
+    }
+}
+
+function refreshAdmin() {
+    window.location.href = "/admin";
+}
+</script>
+
+</body>
+</html>

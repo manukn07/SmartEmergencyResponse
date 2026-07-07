@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+
+<div class="top-bar">
+    <a href="/profile" class="profile-icon">👤</a>
+    <h1>Smart Emergency Response</h1>
+</div>
+
+<div class="container">
+
+    <button type="button" class="sos-btn" onclick="sendSOS('Emergency')">SOS</button>
+
+    <br>
+
+    <button type="button" class="safe-btn" onclick="markSafe()">I'm Safe</button>
+
+    <button type="button" class="next-btn" id="nextContactBtn" onclick="sendToNextContact()" style="display:none;">
+        Send to Next Contact
+    </button>
+
+    <button type="button" class="next-btn" onclick="openIncidentBox()">Select Incident</button>
+
+    <div class="status-box safe-status" id="statusBox">
+        <div class="status-title">Current Safety Status</div>
+        <div class="status-value" id="statusText">Safe</div>
+    </div>
+
+    <div class="card map-card">
+        <h3>Your Location</h3>
+        <p id="locationText">Fetching your location...</p>
+        <iframe id="mapFrame"></iframe>
+    </div>
+
+    <div class="nearby-section">
+        <h3>Nearby Services</h3>
+        <button type="button" onclick="openNearby('near by hospital')">🏥 Hospital</button>
+        <button type="button" onclick="openNearby('near by police station')">👮 Police Station</button>
+        <button type="button" onclick="openNearby('near by petrol bunk')">⛽ Petrol Bunk</button>
+        <button type="button" onclick="openNearby('near by fire station')">🚒 Fire Station</button>
+    </div>
+
+    <div class="emergency-number-section">
+        <h3>Important Emergency Numbers</h3>
+
+        <div class="number-grid">
+            <div class="number-card"><h4>Police</h4><p>100</p></div>
+            <div class="number-card"><h4>Ambulance</h4><p>108</p></div>
+            <div class="number-card"><h4>Fire Station</h4><p>101</p></div>
+            <div class="number-card"><h4>Women Helpline</h4><p>1091</p></div>
+        </div>
+    </div>
+
+    <div class="contact-section">
+        <h3>Emergency Contacts</h3>
+
+        <form action="/add_contact" method="POST" class="contact-inputs">
+            <input type="text" name="contact_name" placeholder="Enter Name" required>
+            <input type="text" name="contact_phone" placeholder="Enter Contact Number" required>
+
+            <select name="relationship" required>
+                <option value="">Select Relation</option>
+                <option value="Father">Father</option>
+                <option value="Mother">Mother</option>
+                <option value="Brother">Brother</option>
+                <option value="Sister">Sister</option>
+                <option value="Friend">Friend</option>
+                <option value="Relative">Relative</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <button type="submit">➕ Add Contact</button>
+        </form>
+
+        <div class="contacts-list">
+            {% for contact in contacts %}
+            <div class="contact-item emergency-contact-data" data-phone="{{ contact[2] }}">
+                <span>👤 {{ contact[1] }}</span>
+                <span>📞 {{ contact[2] }}</span>
+                <span>🔗 {{ contact[3] }}</span>
+
+                <form action="/delete_contact/{{ contact[0] }}" method="POST">
+                    <button type="button" class="delete-btn" onclick="deleteContact('{{ contact[0] }}')">
+    Delete
+</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+<div id="incidentOverlay" class="incident-overlay">
+    <div class="incident-box">
+        <button type="button" class="close-incident" onclick="closeIncidentBox()">×</button>
+
+        <h2>Select Incident</h2>
+
+        <button type="button" onclick="sendSOS('Harassment')">Harassment</button>
+        <button type="button" onclick="sendSOS('Accident')">Accident</button>
+        <button type="button" onclick="sendSOS('Medical Emergency')">Medical Emergency</button>
+        <button type="button" onclick="sendSOS('Unsafe Area')">Unsafe Area</button>
+        <button type="button" onclick="sendSOS('Fire Emergency')">Fire Emergency</button>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div id="flash-data"
+             data-message="{{ messages[-1][1] }}"
+             data-type="{{ messages[-1][0] }}">
+        </div>
+    {% endif %}
+{% endwith %}
+
+<script>
+let currentLat = "";
+let currentLon = "";
+let currentContactIndex = 0;
+let emergencyContacts = [];
+
+function loadEmergencyContacts() {
+    emergencyContacts = [];
+    let contactItems = document.querySelectorAll(".emergency-contact-data");
+
+    contactItems.forEach(function(item) {
+        let phone = item.getAttribute("data-phone");
+        if (phone) {
+            emergencyContacts.push(phone);
+        }
+    });
+}
+
+function showToast(message, type) {
+    let toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.className = "toast show " + type;
+
+    setTimeout(function() {
+        toast.className = "toast";
+    }, 3000);
+}
+
+function changeStatusToUnsafe() {
+    let statusText = document.getElementById("statusText");
+    let statusBox = document.getElementById("statusBox");
+
+    statusText.innerHTML = "Not Safe";
+    statusBox.classList.remove("safe-status");
+    statusBox.classList.add("unsafe-status");
+}
+
+function changeStatusToSafe() {
+    let statusText = document.getElementById("statusText");
+    let statusBox = document.getElementById("statusBox");
+    let nextBtn = document.getElementById("nextContactBtn");
+
+    statusText.innerHTML = "Safe";
+    statusBox.classList.remove("unsafe-status");
+    statusBox.classList.add("safe-status");
+
+    if (nextBtn) {
+        nextBtn.style.display = "none";
+    }
+
+    currentContactIndex = 0;
+}
+
+function markSafe() {
+    fetch("/safe", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "Content-Type": "application/json"
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            changeStatusToSafe();
+            showToast(data.message, "success");
+        } else {
+            showToast(data.message, "error");
+        }
+    })
+    .catch(() => {
+        showToast("Something went wrong.", "error");
+    });
+}
+
+function getLocation() {
+    if (!navigator.geolocation) {
+        showToast("Geolocation is not supported.", "error");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(function(position) {
+        currentLat = position.coords.latitude;
+        currentLon = position.coords.longitude;
+
+        document.getElementById("locationText").innerHTML =
+            "Latitude: " + currentLat + "<br>Longitude: " + currentLon;
+
+        document.getElementById("mapFrame").src =
+            "https://maps.google.com/maps?q=" + currentLat + "," + currentLon + "&z=15&output=embed";
+
+    }, function() {
+        showToast("Location permission error. Please allow location.", "error");
+        document.getElementById("locationText").innerText = "Location permission denied.";
+    });
+}
+
+function openNearby(service) {
+    if (currentLat === "" || currentLon === "") {
+        showToast("Please allow location first.", "warning");
+        return;
+    }
+
+    let url = "https://www.google.com/maps/search/" + service + "/@" + currentLat + "," + currentLon + ",15z";
+    window.open(url, "_blank");
+}
+
+function openIncidentBox() {
+    loadEmergencyContacts();
+
+    if (emergencyContacts.length === 0) {
+        showToast("Please add emergency contact first.", "warning");
+        return;
+    }
+
+    document.getElementById("incidentOverlay").style.display = "flex";
+}
+
+function closeIncidentBox() {
+    document.getElementById("incidentOverlay").style.display = "none";
+}
+
+function sendSOS(incidentType) {
+    closeIncidentBox();
+    loadEmergencyContacts();
+
+    if (emergencyContacts.length === 0) {
+        showToast("No emergency contact available.", "error");
+        return;
+    }
+
+    if (currentLat === "" || currentLon === "") {
+        showToast("Location not ready. Please allow location.", "warning");
+        getLocation();
+        return;
+    }
+
+    let phone = String(emergencyContacts[currentContactIndex]).replace(/\D/g, "");
+
+    if (phone.length !== 10) {
+        showToast("Invalid emergency contact number.", "error");
+        return;
+    }
+
+    changeStatusToUnsafe();
+
+    let locationLink = "https://www.google.com/maps?q=" + currentLat + "," + currentLon;
+
+    fetch("/create_alert", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+        "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+        location: locationLink
+    })
+})
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            showToast(data.message, "error");
+            return;
+        }
+
+        let message = "";
+
+        if (incidentType === "Emergency") {
+            message =
+                "It's an emergency!\n" +
+                "I need help immediately.\n" +
+                "My live location:\n" + locationLink;
+        } else {
+            message =
+                "It's an emergency!\n" +
+                "Incident Type: " + incidentType + "\n" +
+                "I need help immediately.\n" +
+                "My live location:\n" + locationLink;
+        }
+
+        let whatsappURL = "https://wa.me/91" + phone + "?text=" + encodeURIComponent(message);
+
+        window.open(whatsappURL, "_blank");
+
+        document.getElementById("nextContactBtn").style.display = "inline-block";
+
+        showToast("SOS sent. Active alert created.", "success");
+    })
+    .catch(() => {
+        showToast("Active alert not created.", "error");
+    });
+}
+
+function sendToNextContact() {
+    loadEmergencyContacts();
+
+    if (emergencyContacts.length === 0) {
+        showToast("No emergency contact available.", "error");
+        return;
+    }
+
+    if (currentContactIndex < emergencyContacts.length - 1) {
+        currentContactIndex++;
+        sendSOS("Emergency");
+    } else {
+        showToast("No more emergency contacts available.", "error");
+    }
+}
+function deleteContact(contactId) {
+    fetch("/delete_contact/" + contactId, {
+        method: "POST",
+        credentials: "same-origin"
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message, "success");
+
+            setTimeout(function() {
+                window.location.href = "/dashboard";
+            }, 1200);
+        } else {
+            showToast(data.message, "error");
+        }
+    })
+    .catch(() => {
+        showToast("Something went wrong while deleting contact.", "error");
+    });
+}
+window.onload = function() {
+    loadEmergencyContacts();
+    getLocation();
+    let flashData = document.getElementById("flash-data");
+
+    if (flashData) {
+        showToast(
+            flashData.getAttribute("data-message"),
+            flashData.getAttribute("data-type")
+        );
+    }   
+
+
+};
+</script>
+
+</body>
+</html>
